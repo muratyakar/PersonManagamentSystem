@@ -1,0 +1,10 @@
+﻿namespace CityService.Utils
+{
+    public static class StringHelper
+    {
+        public static bool IsValidLength(string? value, int maxLength)
+        {
+            return !string.IsNullOrWhiteSpace(value) && value.Length <= maxLength;
+        }
+    }
+}

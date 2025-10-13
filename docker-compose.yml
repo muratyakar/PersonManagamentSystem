@@ -1,0 +1,162 @@
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # Management UI
+    environment:
+      - RABBITMQ_DEFAULT_USER=app
+      - RABBITMQ_DEFAULT_PASS=app123
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - backend
+
+  rabbitmqservice:
+    build:
+      context: ./RABBITMQ/RabbitMQService
+      dockerfile: Dockerfile
+    container_name: rabbitmqservice
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - RabbitMQ__HOST=rabbitmq
+      - RabbitMQ__PORT=5672
+      - RabbitMQ__USER=app
+      - RabbitMQ__PASS=app123
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+
+  leaveservice:
+    build:
+      context: ./LeaveService
+      dockerfile: Dockerfile
+    container_name: leaveservice
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Redis__Connection=host.docker.internal:6379
+      - RABBITMQ__HOST=rabbitmq
+      - RABBITMQ__PORT=5672
+      - RABBITMQ__USER=app
+      - RABBITMQ__PASS=app123
+      - RABBITMQ__VIRTUALHOST=/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+
+  leaveservice1:
+    build:
+      context: ./LeaveService1
+      dockerfile: Dockerfile
+    container_name: leaveservice1
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Redis__Connection=host.docker.internal:6379
+      - RABBITMQ__HOST=rabbitmq
+      - RABBITMQ__PORT=5672
+      - RABBITMQ__USER=app
+      - RABBITMQ__PASS=app123
+      - RABBITMQ__VIRTUALHOST=/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+
+  apigatewayservice:
+    build:
+      context: ./ApiGatewayService
+      dockerfile: Dockerfile
+    container_name: apigatewayservice
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      leaveservice:
+        condition: service_started
+      leaveservice1:
+        condition: service_started
+    networks:
+      - backend
+
+  leavewebui:
+    build:
+      context: ./LeaveWebUI
+      dockerfile: Dockerfile
+    container_name: leavewebui
+    ports:
+      - "8081:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ApiSettings__GatewayUrl=http://apigatewayservice:8080
+    depends_on:
+      apigatewayservice:
+        condition: service_started
+    networks:
+      - backend
+
+  monitoringui:
+    build:
+      context: ./Monitoring.UI
+      dockerfile: Dockerfile
+    container_name: monitoringui
+    ports:
+      - "8082:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ApiSettings__GatewayUrl=http://apigatewayservice:8080
+    depends_on:
+      apigatewayservice:
+        condition: service_started
+    networks:
+      - backend
+
+  personservice:
+    build:
+      context: ./PersonService
+      dockerfile: Dockerfile
+    container_name: personservice
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - RABBITMQ__HOST=rabbitmq
+      - RABBITMQ__PORT=5672
+      - RABBITMQ__USER=app
+      - RABBITMQ__PASS=app123
+    networks:
+      - backend
+
+  searchservicee:
+    build:
+      context: ./SearchServicee
+      dockerfile: Dockerfile
+    container_name: searchservicee
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Elasticsearch__Url=http://host.docker.internal:9200
+    networks:
+      - backend
+
+networks:
+  backend:
+
+volumes:
+  rabbitmq-data:
+
+
+
+
+
